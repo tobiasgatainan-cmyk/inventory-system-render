@@ -291,6 +291,12 @@ class OrderItem(db.Model):
     batch       = db.relationship('Batch', foreign_keys=[batch_id], backref='order_items')
 
     @property
+    def qty_shipped(self):
+        """實際出貨數量。注意：0 是有效數值（代表不配發），不能用 `qty_actual or qty_request`
+        來判斷，否則 0 會被當成「沒填」而退回申請數量。只有 None（從未調整過）才退回申請數量。"""
+        return self.qty_actual if self.qty_actual is not None else self.qty_request
+
+    @property
     def item_name(self):
         return self.batch.spec.brand.item.name if self.batch else '—'
 
@@ -1378,7 +1384,7 @@ def admin_order_detail(oid):
         if batch_id:
             claimed_by_batch[batch_id] = claimed_by_batch.get(batch_id, 0) + (qty or 0)
     for oi2 in order.items:
-        _claim(oi2.batch_id, oi2.qty_actual or oi2.qty_request or 0)
+        _claim(oi2.batch_id, oi2.qty_shipped or 0)
         for s in oi2.splits:
             _claim(s.batch_id, s.qty)
 
@@ -1392,7 +1398,7 @@ def admin_order_detail(oid):
         # 這個品項自己在各批次上佔用的量（主批次＋補足批次），算選單庫存時要逐批次排除，
         # 不然會被自己的佔用量誤扣到
         own_claim_by_batch = {}
-        own_claim_by_batch[oi.batch_id] = own_claim_by_batch.get(oi.batch_id, 0) + (oi.qty_actual or oi.qty_request or 0)
+        own_claim_by_batch[oi.batch_id] = own_claim_by_batch.get(oi.batch_id, 0) + (oi.qty_shipped or 0)
         for s in oi.splits:
             own_claim_by_batch[s.batch_id] = own_claim_by_batch.get(s.batch_id, 0) + s.qty
         # 找同品項下所有批次（依到期日排序）
@@ -1503,7 +1509,7 @@ def admin_order_confirm(oid):
         return None
 
     for oi in order.items:
-        err = deduct(oi.item_name, oi.batch_id, oi.qty_actual or 0)
+        err = deduct(oi.item_name, oi.batch_id, oi.qty_shipped or 0)
         if err:
             flash(err, 'danger')
             return redirect(url_for('admin_order_detail', oid=oid))

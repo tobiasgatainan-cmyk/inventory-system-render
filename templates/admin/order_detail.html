@@ -103,7 +103,9 @@
   {% for oi in order.items %}
   {% set today_str = today.isoformat() %}
   <div class="item-row">
-    <div class="item-name">{{ oi.item_name }}</div>
+    <div class="item-name">{{ oi.item_name }}
+      {% if oi.qty_shipped == 0 and not oi.splits %}<span style="background:#c0474d;color:#fff;border-radius:10px;padding:1px 8px;font-size:11px;margin-left:6px;vertical-align:middle">不配發</span>{% endif %}
+    </div>
     <div class="item-meta">
       品牌：{{ oi.brand_name }}／規格：{{ oi.spec_name }}／
       到期日：
@@ -119,8 +121,8 @@
     <div class="adj-row">
       {% set cur_opt = (oi._batch_options | selectattr('id', 'equalto', oi.batch_id) | first) %}
       <div>
-        <label style="font-size:11px;color:#a8958c;font-weight:600;display:block;margin-bottom:3px">實際出貨數量</label>
-        <input type="number" name="qty_{{ oi.id }}" id="qty-{{ oi.id }}" value="{{ oi.qty_actual or oi.qty_request }}"
+        <label style="font-size:11px;color:#a8958c;font-weight:600;display:block;margin-bottom:3px">實際出貨數量 <span style="font-weight:400">（填 0＝不配發）</span></label>
+        <input type="number" name="qty_{{ oi.id }}" id="qty-{{ oi.id }}" value="{{ oi.qty_shipped }}"
                min="0" max="{{ cur_opt.qty if cur_opt else oi.batch.qty }}" class="fi" style="width:80px"
                oninput="if(this.max && parseInt(this.value)>parseInt(this.max)) this.value=this.max;">
       </div>
@@ -238,9 +240,10 @@
     </script>
     {% else %}
     <div style="font-size:12px;color:#a8958c">
-      實際出貨：<strong style="color:#333">{{ oi.qty_actual or oi.qty_request }}</strong>
+      實際出貨：<strong style="color:#333">{{ oi.qty_shipped }}</strong>
+      {% if oi.qty_shipped == 0 and not oi.splits %}<span style="color:#c0474d;font-weight:600">（不配發）</span>{% endif %}
       {% if oi.splits %}
-      <span style="color:#a8958c">（主批次 {{ (oi.qty_actual or oi.qty_request) }}{% for s in oi.splits %} ＋ 補足批次 {{ s.qty }}{% endfor %}）</span>
+      <span style="color:#a8958c">（主批次 {{ oi.qty_shipped }}{% for s in oi.splits %} ＋ 補足批次 {{ s.qty }}{% endfor %}）</span>
       {% endif %}
     </div>
     {% endif %}
